@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#09070b">
+  <title>Happy Birthday · 远程生日会</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' rx='3' fill='%23180f12'/%3E%3Crect x='7' y='2' width='2' height='2' fill='%23ffd966'/%3E%3Crect x='7' y='4' width='2' height='3' fill='%23ff6b9d'/%3E%3Crect x='3' y='7' width='10' height='6' fill='%23fff4e0'/%3E%3Crect x='3' y='9' width='10' height='2' fill='%23ff4d8d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 全局背景暖金萤火粒子画布 -->
+    <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true"></canvas>
+    <!-- 礼花彩带画布（信封展开时触发） -->
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+    <!-- ==================== 视图 1：创作者定制页 ==================== -->
+    <main id="view-editor" class="stage stage-editor" hidden>
+      <div class="editor-card">
+        <header class="hero-header">
+          <h1 class="gold-title">HAPPY<br>BIRTHDAY</h1>
+          <p class="hero-subtitle">为远方的朋友，准备了一场只属于你的生日会</p>
+        </header>
+
+        <form id="card-form" class="card-form" novalidate>
+          <fieldset class="avatar-fieldset">
+            <legend class="visually-hidden">选择端蛋糕的像素小人形象</legend>
+            <div class="avatar-grid">
+              <div class="avatar-option">
+                <input
+                  type="radio"
+                  id="avatar-boy"
+                  name="avatar"
+                  value="boy"
+                  class="visually-hidden"
+                >
+                <label for="avatar-boy" class="avatar-tile">
+                  <span class="avatar-sprite-wrap" data-sprite-preview="boy" aria-hidden="true"></span>
+                  <span class="avatar-label">男生小人</span>
+                </label>
+              </div>
+
+              <div class="avatar-option">
+                <input
+                  type="radio"
+                  id="avatar-girl"
+                  name="avatar"
+                  value="girl"
+                  class="visually-hidden"
+                  checked
+                >
+                <label for="avatar-girl" class="avatar-tile">
+                  <span class="avatar-sprite-wrap" data-sprite-preview="girl" aria-hidden="true"></span>
+                  <span class="avatar-label">女生小人</span>
+                </label>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="name-row">
+            <div class="field-group">
+              <label for="input-to" class="field-label">TA 的名字</label>
+              <input
+                type="text"
+                id="input-to"
+                name="to"
+                class="field-input"
+                maxlength="24"
+                required
+                enterkeyhint="next"
+                autocomplete="off"
+                placeholder="例如：小圆"
+              >
+            </div>
+
+            <div class="field-group">
+              <label for="input-from" class="field-label">你的名字</label>
+              <input
+                type="text"
+                id="input-from"
+                name="from"
+                class="field-input"
+                maxlength="24"
+                required
+                enterkeyhint="next"
+                autocomplete="off"
+                placeholder="例如：小八"
+              >
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="input-message" class="field-label">信里想说的话</label>
+            <textarea
+              id="input-message"
+              name="message"
+              class="field-textarea"
+              rows="6"
+              maxlength="420"
+              required
+              placeholder="写下你想对 TA 说的生日祝福..."
+            ></textarea>
+          </div>
+
+          <p id="form-error" class="form-error" role="alert" aria-live="assertive" hidden></p>
+
+          <div class="editor-actions">
+            <button type="submit" class="btn-gold-primary">
+              点亮蜡烛，开始这场生日会
+            </button>
+            <button type="button" id="btn-editor-copy" class="btn-ghost-link">
+              直接复制只读祝福链接
+            </button>
+            <p class="audio-hint">建议戴上耳机，音乐会在开场响起</p>
+          </div>
+        </form>
+      </div>
+    </main>
+
+    <!-- ==================== 视图 2：收件人礼物封面 ==================== -->
+    <section id="view-cover" class="stage stage-cover" aria-labelledby="cover-heading" hidden>
+      <div class="cover-content">
+        <h1 id="cover-heading" class="gold-title">HAPPY<br>BIRTHDAY</h1>
+        <p id="cover-subtitle" class="cover-subtitle">有人给你准备了一场生日会</p>
+
+        <button type="button" id="btn-open-gift" class="btn-gold-primary btn-open-gift">
+          打开这份生日礼物
+        </button>
+
+        <p class="cover-footnote">祝你生日快乐 · 这份祝福是专属于你的</p>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 3：暖光壁炉客厅 & 吹蜡烛 & 信封信纸 ==================== -->
+    <section id="view-party" class="stage stage-party" aria-label="远程生日会现场" hidden>
+      <!-- 顶栏悬浮操作按钮 -->
+      <header class="party-topbar">
+        <button type="button" id="btn-toggle-music" class="pill-control" aria-pressed="true">
+          <span class="pill-icon" aria-hidden="true">♪</span>
+          <span id="music-label">音乐</span>
+        </button>
+        <button type="button" id="btn-replay-top" class="pill-control">
+          <span class="pill-icon" aria-hidden="true">↺</span>
+          <span>重来</span>
+        </button>
+      </header>
+
+      <!-- 美式复古壁炉客厅场景层 -->
+      <div id="room-scene" class="room-scene" aria-hidden="true">
+        <!-- 顶部多巴胺彩旗与暖色串灯 -->
+        <div class="bunting-bar">
+          <span class="flag flag-pink"></span>
+          <span class="flag flag-yellow"></span>
+          <span class="flag flag-cyan"></span>
+          <span class="flag flag-mint"></span>
+          <span class="flag flag-violet"></span>
+          <span class="flag flag-orange"></span>
+          <span class="flag flag-pink"></span>
+          <span class="flag flag-cyan"></span>
+          <span class="flag flag-yellow"></span>
+          <span class="flag flag-mint"></span>
+          <span class="flag flag-violet"></span>
+          <span class="flag flag-orange"></span>
+        </div>
+        <div class="fairy-lights"></div>
+
+        <!-- 漂浮的多巴胺像素气球与星芒 -->
+        <div class="floating-decor">
+          <span class="pixel-balloon balloon-cyan"></span>
+          <span class="pixel-balloon balloon-mint"></span>
+          <span class="pixel-balloon balloon-pink"></span>
+          <span class="pixel-balloon balloon-yellow"></span>
+          <span class="pixel-balloon balloon-violet"></span>
+          <span class="pixel-sparkle sparkle-1"></span>
+          <span class="pixel-sparkle sparkle-2"></span>
+          <span class="pixel-sparkle sparkle-3"></span>
+          <span class="pixel-heart-float heart-1"></span>
+          <span class="pixel-heart-float heart-2"></span>
+        </div>
+
+        <!-- 左侧墙面画框与壁炉主体 -->
+        <div class="fireplace-stage">
+          <!-- 壁炉上方置物架小摆件 -->
+          <div class="mantel-props">
+            <div class="prop-speaker" title="像素音箱">
+              <span class="prop-speaker-hole"></span>
+            </div>
+            <div class="prop-candles">
+              <span class="taper-candle tall"><i class="taper-flame"></i></span>
+              <span class="taper-candle short"><i class="taper-flame"></i></span>
+            </div>
+            <div class="prop-pink-frame">
+              <span class="prop-pink-inner"></span>
+            </div>
+            <div class="prop-mint-painting">
+              <span class="prop-mint-hill"></span>
+            </div>
+          </div>
+
+          <!-- 木质壁炉台 -->
+          <div class="mantel-shelf"></div>
+
+          <!-- 红砖壁炉与跳动炉火 -->
+          <div class="fireplace-body">
+            <div class="hearth-arch">
+              <div class="hearth-glow"></div>
+              <div class="hearth-fire">
+                <span class="flame flame-outer"></span>
+                <span class="flame flame-mid"></span>
+                <span class="flame flame-core"></span>
+              </div>
+              <div class="hearth-logs">
+                <span class="log log-left"></span>
+                <span class="log log-right"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 暖木地板与多巴胺彩虹弧形地毯 -->
+        <div class="room-floor">
+          <div class="rainbow-rug"></div>
+        </div>
+
+        <!-- 黑屏淡入遮罩（开场从黑暗缓缓点亮） -->
+        <div id="darkness-curtain" class="darkness-curtain"></div>
+      </div>
+
+      <!-- 像素小人端蛋糕主舞台 -->
+      <div id="character-stage" class="character-stage">
+        <div id="character-holder" class="character-holder">
+          <div id="character-sprite" class="character-sprite" role="img" aria-label="端着生日蛋糕的像素小人"></div>
+          <!-- 蜡烛吹灭后的像素轻烟层 -->
+          <div id="smoke-layer" class="smoke-layer" aria-hidden="true">
+            <span class="smoke-puff puff-1"></span>
+            <span class="smoke-puff puff-2"></span>
+            <span class="smoke-puff puff-3"></span>
+          </div>
+        </div>
+
+        <!-- 吹蜡烛交互区 -->
+        <div id="blow-controls" class="blow-controls">
+          <p class="blow-prompt">许个愿吧，然后吹灭蜡烛</p>
+          <button type="button" id="btn-blow" class="btn-blow-rainbow">
+            <span class="btn-blow-zh">吹灭蜡烛</span>
+            <span class="btn-blow-en">Click &amp; Blow</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 信封升起层 -->
+      <div id="envelope-stage" class="envelope-stage" hidden>
+        <button type="button" id="btn-open-envelope" class="envelope-button" aria-label="拆开生日信封">
+          <span class="envelope-flap" aria-hidden="true"></span>
+          <span class="envelope-body" aria-hidden="true"></span>
+          <span class="envelope-seal" aria-hidden="true">
+            <span class="pixel-heart-seal"></span>
+          </span>
+          <span id="envelope-for" class="envelope-for">FOR 小圆</span>
+        </button>
+        <p class="envelope-hint">轻点信封拆开祝福</p>
+      </div>
+
+      <!-- 展开信纸与底部尾页卡片 -->
+      <div id="letter-stage" class="letter-stage" hidden>
+        <article id="letter-paper" class="letter-paper" tabindex="-1" aria-label="生日祝福信">
+          <span class="letter-badge" aria-hidden="true">♥</span>
+          <h2 id="letter-salutation" class="letter-salutation">亲爱的 小圆：</h2>
+          <div id="letter-body" class="letter-body"></div>
+          <p id="letter-wish" class="letter-wish" hidden>生日快乐</p>
+          <footer id="letter-footer" class="letter-footer" hidden>
+            <p id="letter-sign" class="letter-sign">—— 小八</p>
+            <p id="letter-date" class="letter-date"></p>
+          </footer>
+        </article>
+
+        <section id="ending-card" class="ending-card" aria-label="尾页操作" hidden>
+          <h2 class="ending-title">HAPPY BIRTHDAY</h2>
+          <p class="ending-subtitle">这束火光，是从很远的地方寄来的</p>
+
+          <div class="ending-actions">
+            <button type="button" id="btn-replay-end" class="btn-ending-primary">
+              <span aria-hidden="true">🎂</span> 再来一次
+            </button>
+            <button type="button" id="btn-copy-link" class="btn-ending-secondary" hidden>
+              <span aria-hidden="true">🔗</span> 复制祝福链接
+            </button>
+            <button type="button" id="btn-edit-letter" class="btn-ending-secondary" hidden>
+              <span aria-hidden="true">✎</span> 改一改信
+            </button>
+          </div>
+
+          <p id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+    </section>
+
+    <!-- 全局轻量 Toast 提示 -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script defer src="./sprites.js"></script>
+  <script defer src="./audio.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>
